@@ -26,12 +26,14 @@ conductor:
     authServerUrl: https://auth.{{ requiredEnv "DPL_DOMAIN" }}/realms/dmp
     clientId: conductor
     apiPolicy: authenticated
-    # Enforced. Requires an Audience mapper on the oauth2-proxy client's dedicated scope
-    # (Included Custom Audience = conductor, "Add to ID token" ON) — without it the ID
-    # token oauth2-proxy forwards carries aud=[oauth2-proxy] and every /api/ call 401s
-    # while the UI still loads, because the stage SPA shell needs no token. Mapper first,
-    # then this. Note the two audience fields on that mapper are a fallback chain, not a
-    # pair: a populated "Included Client Audience" makes the custom one dead config.
+    # Enforced. Relies on the audience mapper the keycloak chart declares on the
+    # oauth2-proxy client (templates/realmimport.yaml, included.custom.audience =
+    # conductor) — without it the tokens oauth2-proxy forwards carry aud=[oauth2-proxy]
+    # and every /api/ call 401s while the UI still loads, because the stage SPA shell
+    # needs no token. scripts/validate-helm.sh checks that the two stay in step. If you
+    # manage the mapper in the console instead: its two audience fields are a fallback
+    # chain, not a pair — a populated "Included Client Audience" makes the custom one
+    # dead config.
     audience: conductor
 # Read the bearer from X-Forwarded-Access-Token instead of Authorization. oauth2-proxy puts
 # the ACCESS token there (pass_access_token) and the ID token in Authorization

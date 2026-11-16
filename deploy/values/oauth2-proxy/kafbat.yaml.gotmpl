@@ -7,14 +7,10 @@
 # only one redirect_url, and the dmp host's front door is load-bearing. Separate release =
 # separate cookie, separate callback, no blast radius.
 
-# Same shape as the dmp instance: client-id/secret + cookie-secret come from a hand-created,
-# git-ignored Secret in identity. This instance needs its OWN Keycloak client, because the
-# redirect URI differs:
-#   kubectl -n identity create secret generic oauth2-proxy-kafbat-secret \
-#     --from-literal=client-id=oauth2-proxy-kafbat \
-#     --from-literal=client-secret='<keycloak oauth2-proxy-kafbat client secret>' \
-#     --from-literal=cookie-secret="$(openssl rand -base64 24)"
-# cookie-secret must be a 16/24/32-BYTE string (used verbatim): `-base64 24` = 32 chars.
+# Same shape as the dmp instance: client-id/secret + cookie-secret come from
+# oauth2-proxy-kafbat-secret, rendered by the keycloak release from
+# DPL_SSO_KAFBAT_CLIENT_SECRET and DPL_SSO_KAFBAT_COOKIE_SECRET. This instance has its OWN
+# Keycloak client, because the redirect URI differs.
 config:
   existingSecret: oauth2-proxy-kafbat-secret
   configFile: |-

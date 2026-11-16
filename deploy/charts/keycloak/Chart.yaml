@@ -4,8 +4,9 @@ description: >-
   Keycloak instance (managed by the Keycloak Operator): a
   Keycloak CR pointed at the dedicated keycloak-db CNPG cluster, an
   Ingress with edge TLS from the wildcard cert, an identity-namespace
-  Certificate, and a starter dmp realm imported via KeycloakRealmImport.
+  Certificate, and the dmp realm imported via KeycloakRealmImport with its
+  OIDC clients declared, plus the Secrets the oauth2-proxy releases read.
   Requires the keycloak-operator and keycloak-db releases.
 type: application
-version: 0.1.0
+version: 0.2.0
 appVersion: "26.7.0"

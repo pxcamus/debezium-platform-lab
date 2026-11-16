@@ -25,9 +25,49 @@ tls:
   # iterating; flip to letsencrypt-prod once the flow is green.
   certIssuer: letsencrypt-staging
 
-# Starter dmp realm imported declaratively. Toggle off to manage the realm by
-# hand; expand realm: with clients/groups/roles as you learn (it is a full
-# Keycloak RealmRepresentation).
+# The dmp realm, its OIDC clients and (optionally) one user, imported declaratively.
+# Toggle off to manage the realm by hand. See templates/realmimport.yaml — in
+# particular that the operator imports ONCE, on create, and ignores later edits.
 realmImport:
   enabled: true
   realm: dmp
+
+# --- SSO credentials ---------------------------------------------------------
+#
+# Supplied by deploy/values/keycloak/<DPL_ENV>.yaml.gotmpl from the environment
+# (DPL_SSO_* in .env). Empty here on purpose: this chart is in a public repository
+# and the profile it installs on is reachable from the internet, so there is no
+# safe default to commit.
+#
+# They are chosen rather than generated for two reasons:
+#
+#   1. The client secrets have to be known before Keycloak runs. That is what lets
+#      the realm import and the oauth2-proxy Secrets agree in a single apply, with
+#      no console work in between.
+#   2. Helm's rand* functions re-evaluate on every `helm upgrade`, so a generated
+#      cookie secret would rotate under a running proxy and log everyone out on
+#      each apply.
+#
+# cookieSecret must be exactly 16, 24 or 32 BYTES — oauth2-proxy uses it verbatim as
+# an AES key. Generate with `openssl rand -base64 24` (32 characters). NOT
+# `-base64 32`, which gives 44 and the proxy refuses to start.
+# templates/oauth2-proxy-secrets.yaml enforces this at template time.
+sso:
+  clients:
+    # The front door of dmp.<domain>.
+    dmp:
+      secret: ""
+      cookieSecret: ""
+    # The front door of kafbat.<domain>. Only declared when the kafka-ui component is
+    # selected; the helmfile sets `enabled` from that flag.
+    kafbat:
+      enabled: false
+      secret: ""
+      cookieSecret: ""
+
+  # Optional first user of the realm. Leave username empty to create users in the
+  # Keycloak console instead.
+  user:
+    username: ""
+    password: ""
+    email: ""

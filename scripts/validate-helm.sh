@@ -198,3 +198,49 @@ template_example() {
 
 echo "==> Example component selections"
 template_example ocp examples/ocp/components.yaml
+
+# The SSO example reads its registrar token, ACME address and SSO secrets from .env.
+# Rendering needs them present and well-formed, not real: placeholders stand in so CI
+# and a fresh checkout can render it. The cookie secrets are 32 characters because the
+# keycloak chart rejects any other length, which is the point of rendering it here.
+sso_example_env=(
+  DPL_DOMAIN=demo.example.com
+  DPL_ACME_EMAIL=ci@example.com
+  DPL_GANDI_PAT=placeholder
+  DPL_SSO_DMP_CLIENT_SECRET=placeholder-dmp-client-secret
+  DPL_SSO_DMP_COOKIE_SECRET=placeholder-cookie-secret-32char
+  DPL_SSO_KAFBAT_CLIENT_SECRET=placeholder-kafbat-client-secret
+  DPL_SSO_KAFBAT_COOKIE_SECRET=placeholder-cookie-secret-32char
+)
+(
+  export "${sso_example_env[@]}"
+  template_example public examples/k3s/platform-sso/components.yaml
+)
+
+# --- SSO audience ------------------------------------------------------------
+#
+# The conductor enforces an audience (oidc.audience in values/dmp/public.yaml.gotmpl),
+# and the only thing that puts that audience in a token is the mapper the keycloak
+# chart declares on the oauth2-proxy client. If one side is renamed or dropped, the
+# UI still loads and every /api/ call returns 401 — nothing fails at deploy time.
+
+assert_sso_audience() {
+  local rendered enforced issued
+
+  rendered="$(env "${sso_example_env[@]}" DPL_ENV=public "${HELMFILE[@]}" template \
+    --state-values-file "$(pwd)/examples/k3s/platform-sso/components.yaml")"
+
+  enforced="$(grep -A1 'name: QUARKUS_OIDC_TOKEN_AUDIENCE' <<<"${rendered}" \
+    | awk '/value:/ { gsub(/"/, "", $2); print $2 }' | sort -u)"
+  issued="$(awk '/included.custom.audience:/ { gsub(/"/, "", $2); print $2 }' <<<"${rendered}" | sort -u)"
+
+  if [[ -z "${enforced}" || "${enforced}" != "${issued}" ]]; then
+    echo "SSO audience mismatch: conductor enforces '${enforced}', the realm import issues '${issued}'" >&2
+    return 1
+  fi
+
+  echo "conductor enforces audience '${enforced}', and the realm import issues it"
+}
+
+echo "==> SSO audience is issued by the realm that the conductor trusts"
+assert_sso_audience

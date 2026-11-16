@@ -1,8 +1,31 @@
 {{- if .Values.realmImport.enabled }}
-# Declarative starter realm. The operator runs a one-shot import Job on create —
-# it does NOT continuously reconcile later console edits. Workflow: define here →
-# apply → import → experiment in the console → export → commit. Expand realm:
-# with clients / groups / roles as you build out the fleet's SSO.
+{{- /*
+  The realm, its OIDC clients and an optional first user, declared in full.
+
+  Keycloak normally GENERATES client secrets, which forces two passes: apply, create
+  the clients in the console, copy their secrets into Kubernetes Secrets, apply again.
+  Here the secrets are chosen (values.yaml `sso`, fed from DPL_SSO_* in .env) and used
+  in two places — seeded into the clients below, and rendered into the proxy Secrets
+  in oauth2-proxy-secrets.yaml — so both ends agree without a round trip.
+
+  IMPORTANT: the operator runs this as a one-shot Job on CREATE. It does not reconcile
+  later edits, and it does not touch a realm that already exists. Changing anything
+  here and applying again does nothing, silently and with no error. To re-import,
+  delete the KeycloakRealmImport object and the realm, then apply.
+
+  Not KeycloakOIDCClient CRs: that CRD has neither protocolMappers nor client
+  attributes, so it can express neither the audience mapper nor PKCE.
+*/}}
+{{- $sso := .Values.sso }}
+{{- if not $sso.clients.dmp.secret }}
+{{- fail "keycloak: sso.clients.dmp.secret is empty. Set DPL_SSO_DMP_CLIENT_SECRET in .env (openssl rand -hex 24)." }}
+{{- end }}
+{{- if and $sso.clients.kafbat.enabled (not $sso.clients.kafbat.secret) }}
+{{- fail "keycloak: sso.clients.kafbat.secret is empty. Set DPL_SSO_KAFBAT_CLIENT_SECRET in .env (openssl rand -hex 24)." }}
+{{- end }}
+{{- if and $sso.user.username (not $sso.user.password) }}
+{{- fail "keycloak: sso.user.username is set but sso.user.password is empty. Set DPL_SSO_USER_PASSWORD in .env, or unset DPL_SSO_USER." }}
+{{- end }}
 apiVersion: k8s.keycloak.org/v2beta1
 kind: KeycloakRealmImport
 metadata:
@@ -18,4 +41,99 @@ spec:
     realm: {{ .Values.realmImport.realm }}
     displayName: Debezium Platform ({{ .Values.realmImport.realm }})
     enabled: true
+    # TLS terminates at the ingress controller, so Keycloak sees plain HTTP from inside
+    # the cluster. `external` requires HTTPS for outside requests without demanding it
+    # in-cluster.
+    sslRequired: external
+
+    # Not decoration — the oauth2-proxy cookie settings are derived from these.
+    # cookie_refresh (4m) must stay UNDER accessTokenLifespan or /api starts returning
+    # 401 while the UI still loads; cookie_expire (10h) matches ssoSessionMaxLifespan.
+    accessTokenLifespan: 300
+    ssoSessionMaxLifespan: 36000
+
+    clients:
+      # --- the dmp front door ---------------------------------------------------
+      - clientId: oauth2-proxy
+        name: oauth2-proxy (dmp front door)
+        enabled: true
+        protocol: openid-connect
+        publicClient: false
+        secret: {{ $sso.clients.dmp.secret | quote }}
+        standardFlowEnabled: true
+        directAccessGrantsEnabled: false
+        serviceAccountsEnabled: false
+        redirectUris:
+          - https://dmp.{{ .Values.domain }}/oauth2/callback
+        webOrigins:
+          - https://dmp.{{ .Values.domain }}
+        attributes:
+          # Must match `--code-challenge-method=S256` on the proxy. Set on one side
+          # only and every login dies at the authorization request with
+          # "invalid_request: Missing parameter: code_challenge_method".
+          pkce.code.challenge.method: "S256"
+        protocolMappers:
+          # Belongs on THIS client, not on `conductor`. The token is issued FOR
+          # oauth2-proxy, so without this it carries aud=[oauth2-proxy] and the
+          # conductor's `oidc.audience: conductor` rejects every /api/ call.
+          # Both claims are set so that switching QUARKUS_OIDC_TOKEN_HEADER back to
+          # Authorization for debugging does not silently disable audience checks.
+          - name: conductor-audience
+            protocol: openid-connect
+            protocolMapper: oidc-audience-mapper
+            config:
+              included.custom.audience: conductor
+              access.token.claim: "true"
+              id.token.claim: "true"
+{{- if $sso.clients.kafbat.enabled }}
+
+      # --- the kafbat front door ------------------------------------------------
+      - clientId: oauth2-proxy-kafbat
+        name: oauth2-proxy (kafbat)
+        enabled: true
+        protocol: openid-connect
+        publicClient: false
+        secret: {{ $sso.clients.kafbat.secret | quote }}
+        standardFlowEnabled: true
+        directAccessGrantsEnabled: false
+        serviceAccountsEnabled: false
+        redirectUris:
+          - https://kafbat.{{ .Values.domain }}/oauth2/callback
+        webOrigins:
+          - https://kafbat.{{ .Values.domain }}
+        attributes:
+          pkce.code.challenge.method: "S256"
+{{- end }}
+
+      # --- the resource server --------------------------------------------------
+      # Validates bearer tokens; never initiates a login, so no redirect URI and no
+      # secret. The conductor points `oidc.clientId` here.
+      - clientId: conductor
+        name: conductor (resource server)
+        enabled: true
+        protocol: openid-connect
+        publicClient: false
+        bearerOnly: true
+        standardFlowEnabled: false
+{{- if $sso.user.username }}
+
+    users:
+      - username: {{ $sso.user.username | quote }}
+        enabled: true
+{{- if $sso.user.email }}
+        email: {{ $sso.user.email | quote }}
+{{- end }}
+        # Deliberately false: both proxies set insecure_oidc_allow_unverified_email
+        # because there is no mail flow behind this user.
+        emailVerified: false
+        credentials:
+          - type: password
+            value: {{ $sso.user.password | quote }}
+            # Omit this and Keycloak defaults to a required password update, so the
+            # first login lands on a change-password screen and never reaches the
+            # proxy's redirect_url.
+            temporary: false
+        realmRoles:
+          - default-roles-{{ .Values.realmImport.realm }}
+{{- end }}
 {{- end }}

@@ -16,3 +16,26 @@ tls:
 realmImport:
   enabled: true
   realm: dmp
+
+# The OIDC client secrets and the proxies' cookie secrets, chosen in .env so that the
+# realm import and the oauth2-proxy Secrets agree in one apply. The chart fails at
+# template time, naming the variable, if a required one is empty or a cookie secret
+# has the wrong length. `kafbat.enabled` is set by the helmfile from components.kafka-ui.
+#
+# On a cluster where the realm already exists, the import does not run again: put the
+# secrets of the EXISTING clients here, and delete the hand-created oauth2-proxy-secret
+# and oauth2-proxy-kafbat-secret before applying, or Helm refuses to take them over.
+sso:
+  clients:
+    dmp:
+      secret: {{ env "DPL_SSO_DMP_CLIENT_SECRET" | quote }}
+      cookieSecret: {{ env "DPL_SSO_DMP_COOKIE_SECRET" | quote }}
+    kafbat:
+      secret: {{ env "DPL_SSO_KAFBAT_CLIENT_SECRET" | quote }}
+      cookieSecret: {{ env "DPL_SSO_KAFBAT_COOKIE_SECRET" | quote }}
+  # Optional first user. Without DPL_SSO_USER the realm starts with no users and
+  # you create them in the Keycloak console.
+  user:
+    username: {{ env "DPL_SSO_USER" | quote }}
+    password: {{ env "DPL_SSO_USER_PASSWORD" | quote }}
+    email: {{ env "DPL_SSO_USER_EMAIL" | quote }}

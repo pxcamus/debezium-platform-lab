@@ -7,13 +7,9 @@
 # values/dmp/public.yaml.gotmpl) so this is the single front door. Temporary bridge until stage
 # speaks OIDC natively — see the SSO runbook.
 
-# client-id/secret + cookie-secret come from a hand-created, git-ignored Secret in identity:
-#   kubectl -n identity create secret generic oauth2-proxy-secret \
-#     --from-literal=client-id=oauth2-proxy \
-#     --from-literal=client-secret='<keycloak oauth2-proxy client secret>' \
-#     --from-literal=cookie-secret="$(openssl rand -base64 24)"
-# cookie-secret must be a 16/24/32-BYTE string (used verbatim): `-base64 24` = 32 chars. NOT
-# `-base64 32` (= 44, fails).
+# client-id/secret + cookie-secret come from oauth2-proxy-secret, which the keycloak release
+# renders from DPL_SSO_DMP_CLIENT_SECRET and DPL_SSO_DMP_COOKIE_SECRET. The same client secret
+# is seeded into the realm import, so both ends agree in one apply.
 config:
   existingSecret: oauth2-proxy-secret
   # A full legacy config file takes precedence over the chart's auto-generated cfg, so the two

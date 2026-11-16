@@ -39,6 +39,12 @@ export DPL_NAMESPACE="dmp"
 # is deployed from here, so they only have to be present.
 export DPL_GANDI_PAT="placeholder-for-rendering"
 export DPL_ACME_EMAIL="scan@example.com"
+# Same for the SSO example: the keycloak chart refuses an empty client secret and a
+# cookie secret that is not 16, 24 or 32 characters long.
+export DPL_SSO_DMP_CLIENT_SECRET="placeholder-for-rendering"
+export DPL_SSO_DMP_COOKIE_SECRET="placeholder-cookie-secret-32char"
+export DPL_SSO_KAFBAT_CLIENT_SECRET="placeholder-for-rendering"
+export DPL_SSO_KAFBAT_COOKIE_SECRET="placeholder-cookie-secret-32char"
 
 HELMFILE=(helmfile --file deploy/helmfile.yaml.gotmpl)
 

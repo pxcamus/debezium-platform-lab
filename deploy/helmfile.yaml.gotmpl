@@ -421,9 +421,12 @@ releases:
   #   keycloak-db        -> a DEDICATED CNPG Postgres, separate from the demo
   #                         `databases` cluster so a platform rebuild never wipes
   #                         Keycloak's identity data. Needs cnpg-operator.
-  #   keycloak           -> the Keycloak CR + nginx Ingress (edge TLS from the
-  #                         wildcard cert) + identity-namespace Certificate + a
-  #                         starter dmp realm. Needs the operator (CRDs) and DB.
+  #   keycloak           -> the Keycloak CR + Ingress (edge TLS from the wildcard
+  #                         cert) + identity-namespace Certificate + the dmp realm
+  #                         with its OIDC clients + the Secrets both oauth2-proxy
+  #                         releases read. Needs the operator (CRDs) and DB.
+  # The client and cookie secrets come from DPL_SSO_* in .env, so the realm import
+  # and the proxies agree in one apply and nothing is created in the console.
   # First install: the operator CRDs are large; if Helm hits the client-side
   # "metadata.annotations: Too long" limit, apply them once with
   #   kubectl apply --server-side -f deploy/charts/keycloak-operator/crds/
@@ -469,6 +472,11 @@ releases:
       infra: "true"
     values:
       - values/keycloak/{{ $env }}.yaml.gotmpl
+    set:
+      # The kafbat client and its proxy Secret exist only when there is a kafbat to
+      # front — the same condition that gates the oauth2-proxy-kafbat release below.
+      - name: sso.clients.kafbat.enabled
+        value: {{ $kafkaUI }}
     needs:
       - identity/keycloak-operator
       - identity/keycloak-db
