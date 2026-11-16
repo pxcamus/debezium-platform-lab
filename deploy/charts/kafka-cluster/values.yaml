@@ -1,0 +1,24 @@
+storage:
+  # Size of the single broker volume. It cannot be changed on a running cluster:
+  # the Kafka cluster has to be deleted and created again, which loses the topics.
+  # The helmfile sets it from DPL_KAFKA_STORAGE_SIZE when that variable is set.
+  size: 100Gi
+  # StorageClass of the volume. Empty leaves the field out, so the claim gets the
+  # default StorageClass of the cluster.
+  storageClass: ""
+
+# Requests and limits of the broker container. Explicit, so the broker is a known
+# cost on a small cluster and cannot grow until the node runs out of memory. With no
+# -Xmx set, Strimzi sizes the JVM heap from the memory limit.
+resources:
+  requests:
+    cpu: 250m
+    memory: 2Gi
+  limits:
+    memory: 2Gi
+
+# Extra broker settings, added to the single-node defaults in the template. Example,
+# to keep at most 1 GiB per partition:
+#   config:
+#     log.retention.bytes: 1073741824
+config: {}

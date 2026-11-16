@@ -176,6 +176,7 @@ releases:
     namespace: kafka
     createNamespace: true
     chart: oci://quay.io/strimzi-helm/strimzi-kafka-operator
+    version: '{{ requiredEnv "DPL_STRIMZI_VERSION" }}'
     installed: {{ $kafka }}
     labels:
       app: strimzi-cluster-operator
@@ -191,6 +192,15 @@ releases:
       app: kafka-cluster
       component: kafka
       infra: "true"
+    values:
+      {{- if $ocp }}
+      - values/kafka/ocp.yaml
+      {{- end }}
+      {{- with env "DPL_KAFKA_STORAGE_SIZE" }}
+      # The size of the broker volume. Unset keeps the default of the profile.
+      - storage:
+          size: {{ . | quote }}
+      {{- end }}
     needs:
       - kafka/strimzi-cluster-operator
 

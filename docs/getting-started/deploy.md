@@ -68,6 +68,7 @@ default is wrong when you run from your own machine.
     | `DPL_CLUSTER_TYPE` | Cluster provider: `kind` or `k3s` | `kind` |
     | `DPL_DMP_RESOURCE_PREFIX` / `DPL_DMP_ENVIRONMENT` | Prefix for deterministic DMP resource names | — |
     | `DPL_DMP_KAFKA_BOOTSTRAP_SERVERS` | Kafka bootstrap for DMP payloads | — |
+    | `DPL_KAFKA_STORAGE_SIZE` | Size of the Kafka broker volume (`components.kafka`). Cannot be changed once the Kafka cluster exists | `100Gi`; `10Gi` on `ocp` |
 
     Known `DPL_ENV` values: `local` and `public` (self-hosted k3s, real DNS, cert-manager
     TLS). Each has a matching values file under `deploy/values/<component>/`.

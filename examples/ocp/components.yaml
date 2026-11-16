@@ -8,6 +8,9 @@ components:
   # The CDC dashboard (pxcamus/oneint-dbz-cdc-app, mode serve) over the ecommerce DB
   # in `tools`. Published OCI chart; version pinned by DPL_CDC_VERSION.
   cdc-dashboard: true
+  # The Strimzi operator and a single-node Kafka cluster in `kafka`. Unlike the other
+  # operators on this profile, Strimzi is installed by this profile, from its Helm
+  # chart. Volume size: 10Gi, or DPL_KAFKA_STORAGE_SIZE.
+  kafka: true
   # Not exercised on OpenShift yet.
-  kafka: false
   kafka-ui: false

@@ -1,0 +1,13 @@
+# OpenShift Local (crc). The disk of the crc virtual machine is about 30 GiB by
+# default and it is shared by everything in the cluster, so the chart default of
+# 100Gi promises more than the machine has. 10Gi is enough to try a pipeline.
+#
+# To load real volumes, grow the machine first (`crc config set disk-size <GiB>`, then
+# `crc stop` and `crc start`) and set DPL_KAFKA_STORAGE_SIZE in .env. The size cannot
+# be changed on a running Kafka cluster.
+#
+# Nothing else differs from the other profiles. Strimzi leaves the pod security
+# context unset on OpenShift, so the pods run under restricted-v2 with an arbitrary
+# uid, and an empty storageClass gives the default one (crc-csi-hostpath-provisioner).
+storage:
+  size: 10Gi

@@ -14,8 +14,15 @@ spec:
     volumes:
       - id: 0
         type: persistent-claim
-        size: 100Gi
+        size: {{ .Values.storage.size }}
+        {{- with .Values.storage.storageClass }}
+        class: {{ . }}
+        {{- end }}
         kraftMetadata: shared
+  {{- with .Values.resources }}
+  resources:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
 ---
 
 apiVersion: kafka.strimzi.io/v1
@@ -41,6 +48,9 @@ spec:
       transaction.state.log.min.isr: 1
       default.replication.factor: 1
       min.insync.replicas: 1
+      {{- with .Values.config }}
+      {{- toYaml . | nindent 6 }}
+      {{- end }}
 {{/*  entityOperator:*/}}
 {{/*    topicOperator: {}*/}}
 {{/*    userOperator: {}*/}}
